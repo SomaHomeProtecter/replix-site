@@ -97,7 +97,20 @@ assert.ok(navBlock && navBlock[0].includes("'https://laftel.net/player/'"), 'NAV
 assert.match(navBlock[0], /tving: \{\s*name: '티빙',\s*url: function \(id\) \{ return 'https:\/\/www\.tving\.com\/player\/' \+ encodeURIComponent\(id\); \},/,
   '티빙 재생 URL 은 회차 id 하나로 — 작품 id 를 받지 않는다');
 assert.match(invite, /var s = p\.get\('s'\);/, '작품 id 는 링크의 s(BE DiscordText.inviteUrl·익스텐션 buildInviteLink 와 같은 이름)');
-assert.match(invite, /function buildUrl\(showId\) \{[\s\S]*?NAV\[pk\]\.url\(w, showId\)[\s\S]*?'#replix-invite=' \+ encodeURIComponent\(t\)/, '토큰은 해시로');
+// 쿠팡플레이(HP-912) — 셋째 사본. 익스텐션 test/disney-room assertCopy 가 `coupang_play:` 뒤 첫 URL 리터럴을 대조한다.
+assert.match(navBlock[0], /coupang_play: \{\s*name: '쿠팡플레이',\s*url: function \(id, showId, contentType\) \{/, '쿠팡플레이 조립기는 (회차 id, 작품 id, 유형)을 받는다');
+// 익스텐션 assertCopy(urlAfterKey)와 같은 방법으로 읽는다 — 파일 전체에서 키 + 쌍점이 처음 나오는 자리부터 400자 안의 첫 URL 리터럴.
+// 주석에 키 + 쌍점을 먼저 적으면 그 자리가 잡혀 익스텐션 쪽 대조가 깨진다.
+const urlAfterKey = (src, key) => {
+  const at = src.indexOf(key + ':');
+  const m = at === -1 ? null : src.slice(at, at + 400).match(/'(https:\/\/[^']+)'/);
+  return m ? m[1] : null;
+};
+assert.equal(urlAfterKey(invite, 'coupang_play'), 'https://www.coupangplay.com/play/', '쿠팡플레이 키 뒤 첫 URL 리터럴이 재생 경로 앞부분이어야 한다');
+for (const [key, origin] of Object.entries({ netflix: 'https://www.netflix.com/watch/', disney_plus: 'https://www.disneyplus.com/play/',
+  laftel: 'https://laftel.net/player/', tving: 'https://www.tving.com/player/' })) assert.equal(urlAfterKey(invite, key), origin, key);
+assert.match(navBlock[0], /'https:\/\/www\.coupangplay\.com\/play\/' \+ encodeURIComponent\(ep\) \+ \(movie \? '\/movie' : '\/episode'\)/);
+assert.match(invite, /function buildUrl\(showId, contentType\) \{[\s\S]*?NAV\[pk\]\.url\(w, showId, contentType\)[\s\S]*?'#replix-invite=' \+ encodeURIComponent\(t\)/, '토큰은 해시로');
 assert.match(invite, /if \(!url && preview && typeof preview\.platformContentId === 'string'\) url = buildUrl\(preview\.platformContentId\);/,
   's 없는 라프텔 초대는 방 요약의 작품 id 로 보조 링크를 만든다');
 assert.match(invite, /openLink\.textContent = '이미 설치했어요\. ' \+ NAV\[pk\]\.name \+ '에서 열기';\s*if \(url\) openLink\.href = url;\s*else openLink\.removeAttribute\('href'\);/,
@@ -180,6 +193,73 @@ const TVING = 'https://www.tving.com/player/E004627952#replix-invite=tok';
 {
   const { api } = stub('?w=E004627952&t=tok&p=tving&s=P001791157');
   assert.equal(api.url, TVING, 's 는 무시한다');
+}
+// 쿠팡플레이(HP-912) — 회차 id(소문자 UUID) 뒤에 종류가 붙는다. 링크에는 유형이 없어 처음엔 s == w(영화 초대)인지로 정하고,
+// PC 는 방 요약의 유형(contentType)으로 한 번 더 맞춘다. 시각(?t=)은 싣지 않는다.
+const CP_EP = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+const CP_SHOW = 'f1e2d3c4-b5a6-4978-8a9b-0c1d2e3f4a5b';
+const cp = (kind) => `https://www.coupangplay.com/play/${CP_EP}/${kind}#replix-invite=tok`;
+{ // 시리즈 회차 — s 가 회차 id 와 다르다
+  const { api, el } = stub(`?w=${CP_EP}&t=tok&p=coupang_play&s=${CP_SHOW}`);
+  assert.equal(api.pk, 'coupang_play', '쿠팡플레이 초대는 유효한 링크다(잘못된 링크 화면이 아니다)');
+  assert.equal(api.url, cp('episode'));
+  api.applyPreview(null); // 요약 실패 — 처음 만든 주소 그대로
+  assert.deepEqual([el('open').hidden, el('open').attrs.href, el('open').textContent], [false, cp('episode'), '이미 설치했어요. 쿠팡플레이에서 열기']);
+  api.applyPreview({ contentType: 'SERIES', platformContentId: CP_SHOW });
+  assert.equal(api.url, cp('episode'));
+  api.setAnywayLink();
+  assert.deepEqual([el('anyway').hidden, el('anyway').attrs.href, el('anyway').textContent], [false, cp('episode'), '쿠팡플레이에서 그냥 열기 →']);
+}
+{ // 영화 — 초대 링크의 s 에 회차 id 가 실린다(s == w)
+  const { api, el } = stub(`?w=${CP_EP}&t=tok&p=coupang_play&s=${CP_EP}`);
+  assert.equal(api.url, cp('movie'));
+  api.applyPreview({ contentType: 'MOVIE' });
+  assert.equal(el('open').attrs.href, cp('movie'));
+}
+{ // 유형 없음(s 없음) — 처음엔 /episode, 요약이 영화라고 알리면 /movie 로 맞춘다
+  const { api, el } = stub(`?w=${CP_EP}&t=tok&p=coupang_play`);
+  assert.equal(api.url, cp('episode'), 's 가 없으면 회차로 만든다');
+  for (const preview of [null, {}, { contentType: 'movie' }, { contentType: 1 }, { platformContentId: CP_EP }]) { // 유형을 못 받으면 그대로
+    api.applyPreview(preview);
+    assert.equal(api.url, cp('episode'), JSON.stringify(preview));
+  }
+  api.applyPreview({ contentType: 'MOVIE', platformContentId: null }); // 잠정 영화 — 요약의 작품 id 는 null 이다
+  assert.equal(api.url, cp('movie'));
+  assert.deepEqual([el('open').hidden, el('open').attrs.href], [false, cp('movie')]);
+}
+{ // 요약의 유형이 링크의 s 비교보다 먼저다
+  const { api } = stub(`?w=${CP_EP}&t=tok&p=coupang_play&s=${CP_EP}`);
+  api.applyPreview({ contentType: 'SERIES' });
+  assert.equal(api.url, cp('episode'));
+}
+{ // 대문자 id — 소문자로 낮춘다(비교도 낮춘 뒤에 한다)
+  assert.equal(stub(`?w=${CP_EP.toUpperCase()}&t=tok&p=coupang_play&s=${CP_SHOW.toUpperCase()}`).api.url, cp('episode'));
+  assert.equal(stub(`?w=${CP_EP.toUpperCase()}&t=tok&p=coupang_play&s=${CP_EP}`).api.url, cp('movie'));
+}
+for (const bad of ['81234567', 'E004627952', CP_EP.slice(1), CP_EP + '0', CP_EP.replace(/-/g, ''), '----------------', 'g' + CP_EP.slice(1),
+  encodeURIComponent(CP_EP + '/movie')]) { // 잘못된 모양 — 플랫폼은 맞지만 주소를 만들지 않고 보조 링크를 숨긴다
+  const { api, el } = stub(`?w=${bad}&t=tok&p=coupang_play&s=${CP_SHOW}`);
+  assert.equal(api.pk, 'coupang_play', bad);
+  assert.equal(api.url, null, bad);
+  api.applyPreview({ contentType: 'MOVIE', platformContentId: CP_SHOW });
+  assert.equal(api.url, null, '요약이 와도 회차 id 가 틀리면 주소가 없다: ' + bad);
+  assert.equal(el('open').hidden, true, bad);
+  assert.ok(!('href' in el('open').attrs), bad);
+  el('anyway').attrs = {};
+  api.setAnywayLink();
+  assert.equal(el('anyway').hidden, true, bad);
+  assert.ok(!('href' in el('anyway').attrs), bad);
+}
+{ // 다른 플랫폼은 요약의 유형으로 주소가 바뀌지 않는다
+  const tv = stub('?w=E004627952&t=tok&p=tving');
+  tv.api.applyPreview({ contentType: 'MOVIE' });
+  assert.equal(tv.api.url, TVING);
+  const lf = stub('?w=99909&t=tok&p=laftel&s=47088');
+  lf.api.applyPreview({ contentType: 'MOVIE', platformContentId: '11111' });
+  assert.equal(lf.api.url, LAFTEL);
+  const nf = stub('?w=81234567&t=tok&p=netflix');
+  nf.api.applyPreview({ contentType: 'MOVIE' });
+  assert.equal(nf.api.url, 'https://www.netflix.com/watch/81234567#replix-invite=tok');
 }
 // p 가 없는 링크(HP-318 이전, 익스텐션 0.8.0 이하)는 회차 id 모양으로 추측하지 않는다(HP-749) — 숫자·UUID 회차 모두 잘못된 링크 화면.
 // 익스텐션도 같은 링크를 가로채지 않는다(core/link-rules.js parseReplixLink).
