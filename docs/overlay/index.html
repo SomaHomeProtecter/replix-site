@@ -18,7 +18,7 @@
        시계가 어긋나도 틀어지지 않는다. 30초 넘게 답을 못 받으면 낡은 값을 띄우지 않게 감춘다.
      · 토큰이 없거나 링크가 꺼졌으면(404 — 꺼짐·다시 만듦·방장 바뀜) 아무것도 그리지 않는다. 방송 화면에 오류 글을 띄우지 않으려는 것이다.
        5초마다 다시 묻는다.
-     · 싣는 것은 식별 정보(플랫폼·작품명·시즌/회차 번호 — 법규 트리거 ⑥, 회차 제목·포스터·스틸컷·줄거리·플랫폼 로고 없이 플랫폼은 글자로)와
+     · 싣는 것은 식별 정보(플랫폼·작품명·시즌/회차 번호 — 법규 트리거 ⑥, 회차 제목·스틸컷·줄거리·플랫폼 로고 없이 플랫폼은 글자로 — 포스터는 아래 포스터 옵션을 켰을 때만)와
        방장 위치·상태, 그리고 남은 시간이다. 서버 문자열은 textContent 로만 넣는다.
      · 남은 시간 '-55:08'(2026-11-02 김지호 결정) — 서버가 회차 길이(durationSec)를 실었을 때만, 회차 끝에서는 뺀다. 길이는 방장 플레이어가
        보낸 것을 서버가 1시간 수명의 Redis 에만 두는 규칙 문서 'B2 예외'다(워크스페이스 docs/legal-compliance-dev-rules.md, Replix-be HP-757).
@@ -33,7 +33,16 @@
        부르지 않는다 — 방송 PC 가 외부 회사로 요청하지 않게). 추린 방법·원본·라이선스 = scripts/subset-timer-fonts.py · notes/overlay-fonts.md.
        글꼴이 준비되기 전에는 카드를 그리지 않는다(waitFonts — 기기 글꼴로 그렸다가 바뀌며 글자가 깜빡이고 크기가 달라지지 않게). 3초 안에 못 받으면
        기기 글꼴로 그리고, 그때도 안전장치가 카드 크기를 지킨다.
-     받는 것은 우리 API 와 같은 출처의 글꼴 파일뿐이다, 계측 없음 — 단일 파일. 검사 = scripts/test-overlay.mjs -->
+     · 포스터 옵션(HP-925, 2026-12-01 조현빈 팀장 결정) — 큰 시계(v=clock)에서 해시에 poster=1 이 있을 때만 카드 왼쪽에 작품의 세로 포스터를 함께
+       그린다(기본 끔). 코너 카드·플레이어 바·미니 칩은 poster=1 이 있어도 종전과 똑같다 — 그리는 것도 묻는 주소도 같고 포스터 이미지를 부르지 않는다.
+       큰 시계에서 켜면 조회에 &poster=1 을 붙이고, 서버가 그때만 싣는 TMDB 포스터 경로(posterPath, '/파일명.jpg' 꼴)를 이 페이지가 image.tmdb.org
+       주소로 조립해 이미지 요소 하나로 부른다 — 그 꼴이 아닌 값(다른 주소·스킴)은 버린다. 포스터는 TMDB 참조뿐이다: 이미지를 이 레포·우리 서버에
+       복사하지 않고(TMDB 약관 §1.D), 넷플릭스 등 OTT 에서 꺼낸 이미지를 쓰지 않는다. 줄거리 같은 다른 메타도 받지 않는다.
+       포스터가 들어가면 카드가 포스터만큼 넓어진다(폭 440 → 580, 글자 줄의 자리·크기는 그대로) — 권장 소스 크기는 620×360(POSTER_SOURCE).
+       포스터가 없는 작품(서버가 경로를 싣지 않음)·받는 중·받지 못한 이미지는 포스터 자리 없이 종전 카드(폭 440)를 같은 자리에 그린다(대신 채우는
+       그림을 만들지 않는다). 출처 표시는 카드 안에 넣지 않는다(랜딩·작품 탐색·익스텐션 설정의 TMDB 크레딧이 맡는다).
+     받는 것은 우리 API 와 같은 출처의 글꼴 파일, 그리고 poster=1 일 때의 TMDB 포스터 이미지(image.tmdb.org)뿐이다. poster=1 이 없으면 바깥 회사로 가는
+     요청은 0건이다(HP-869). 계측 없음 — 단일 파일. 검사 = scripts/test-overlay.mjs -->
 <html lang="ko" class="v-corner">
 <head>
   <meta charset="utf-8">
@@ -142,6 +151,16 @@
     /* 글자 획 가운데 맞춤(HP-817) — 옮길 양(--ink, em)은 alignInk 가 이 PC 의 글꼴로 재서 넣는다. */
     .ink { transform: translateY(var(--ink, 0em)); }
     .v-chip-card .mark-t { display: block; } /* 표시 칸 안의 글자는 인라인이라 transform 이 먹지 않는다 — 블록으로 */
+    /* ── 포스터 옵션(poster=1, HP-925) — 큰 시계에만. html.po 는 큰 시계에서 옵션이 켜졌을 때 붙어 글자 크기 기준을 포스터를 넣은 권장 소스 크기로
+       바꾸고(POSTER_SOURCE 와 같은 값), .has-po 는 포스터 이미지를 다 받은 카드에만 붙는다. 포스터가 없으면 .has-po 가 없어 카드는 종전 폭·종전 자리
+       그대로다(.po 는 늘 감춰져 있다). 글자 줄의 자리·크기를 그대로 두려고 카드 폭을 포스터만큼 넓히고 왼쪽 안쪽 여백에 포스터를 둔다(카드 안쪽
+       높이 180 을 다 쓰는 120×180). 포스터는 위쪽(제목·얼굴이 있는 쪽)을 남기고 자른다. */
+    .po { position: absolute; overflow: hidden; }
+    .po img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
+    html.po.v-clock { font-size: min(calc(100vw / 620), calc(100vh / 360)); }
+    .v-clock-card.has-po { width: 580rem; padding-left: 166rem; }
+    .v-clock-card .po { left: 26rem; top: 33rem; width: 120rem; height: 180rem; border-radius: 8rem; }
+    html.fit .v-clock-card.has-po { max-width: 580rem; }
   </style>
 </head>
 <body>
@@ -160,6 +179,7 @@
     <div class="top"><span class="pf"><span class="pf-t ink"></span></span><span class="ttl ink"></span><span class="ep ink"></span></div>
     <span class="now"></span>
     <div class="foot"><span class="dim dur ink"></span><span class="dim rem ink"></span><span class="chip"><span class="ic ic-pause" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="3.5" width="4.6" height="17" rx="1.6"/><rect x="14.4" y="3.5" width="4.6" height="17" rx="1.6"/></svg></span><span class="chip-t ink"></span></span></div>
+    <span class="po" hidden><img alt="" referrerpolicy="no-referrer"></span>
   </div>
   <div class="ov v-chip-card" data-v="chip" hidden>
     <span class="mark"><span class="ic ic-play" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="12"/></svg></span><span class="ic ic-pause" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="3.5" width="4.6" height="17" rx="1.6"/><rect x="14.4" y="3.5" width="4.6" height="17" rx="1.6"/></svg></span><span class="mark-t ink"></span></span>
@@ -299,6 +319,20 @@
       if (!(avail > 0) || !(need > avail + 0.5)) return cur;
       return Math.max(FIT_MIN_K, Math.floor(cur * avail / need * 0.99 * 1000) / 1000);
     }
+    // 포스터 옵션(HP-925) — 해시의 poster 가 '1' 일 때만 켠다(없거나 다른 값이면 끔 — 그 전 익스텐션이 만든 링크는 종전 그대로다).
+    function readPoster(hash) {
+      return new URLSearchParams(String(hash || '').replace(/^#/, '')).get('poster') === '1';
+    }
+    // 포스터를 넣는 모양과, 포스터를 켰을 때의 권장 소스 크기(px) — 큰 시계 하나다(2026-12-01 조현빈 팀장 결정). 페이지 CSS 의 html.po.v-clock 글자
+    // 크기와 같은 값이어야 한다(시험이 대조한다). 표에 없는 모양은 poster=1 이 있어도 종전 그대로다. 익스텐션 방 설정이 같은 값을 안내한다.
+    var POSTER_SOURCE = { clock: [620, 360] };
+    function posterWanted(on, v) { return on === true && Object.prototype.hasOwnProperty.call(POSTER_SOURCE, v); }
+    // TMDB poster_path('/abc123.jpg') → 이미지 주소. 그 꼴이 아니면 ''(다른 곳의 이미지를 부르지 않는다 — 주소 전체·스킴·경로 구분자가 더 있는 값을
+    // 받지 않는다). 크기 w342 는 작품 탐색이 쓰는 것과 같다(Replix-be TmdbImageUrls).
+    var TMDB_POSTER_BASE = 'https://image.tmdb.org/t/p/w342';
+    function posterUrl(path) {
+      return typeof path === 'string' && /^\/[A-Za-z0-9_-]{6,64}\.(jpg|png|webp)$/.test(path) ? TMDB_POSTER_BASE + path : '';
+    }
     function apiBase(metaBase, env) {
       return env === 'dev' ? 'https://api.replix-dev.site' : metaBase;
     }
@@ -308,6 +342,8 @@
     var meta = document.querySelector('meta[name="api-base"]');
     var metaBase = meta ? meta.content : 'https://api.replix.tv';
     var hash = readHash(location.hash);
+    var posterOn = readPoster(location.hash);
+    var posterShown = { url: '', ok: false }; // 지금 이미지 요소에 건 주소와, 그 이미지를 다 받았는가
     var cards = {};
     Array.prototype.forEach.call(document.querySelectorAll('.ov[data-v]'), function (el) { cards[el.getAttribute('data-v')] = el; });
     var box = null, parts = null, fitEls = [];
@@ -320,12 +356,14 @@
     // 고른 버전의 카드만 쓴다 — 다른 카드는 늘 감춘 채 둔다. 글자 크기 기준(html.v-*)도 그 버전으로, fit=1 이면 html.fit(폭이 내용만큼, HP-869).
     function useVersion(v, fit) {
       document.documentElement.className = 'v-' + v + (fit ? ' fit' : '');
+      if (posterWanted(posterOn, v)) document.documentElement.classList.add('po'); // 포스터 옵션(HP-925, 큰 시계만) — 글자 크기 기준을 포스터를 넣은 소스 크기로
       if (box) box.hidden = true;
       box = cards[v];
       var q = function (sel) { return box.querySelector(sel); };
       parts = { pf: q('.pf'), pfT: q('.pf-t'), ttl: q('.ttl'), ep: q('.ep'), chip: q('.chip'), chipT: q('.chip-t'), chipIc: q('.chip .ic-pause'),
         mark: q('.mark'), markT: q('.mark-t'), mkPlay: q('.mark .ic-play'), mkPause: q('.mark .ic-pause'), now: q('.now'),
-        dur: q('.dur'), rem: q('.rem'), bar: q('.bar') };
+        dur: q('.dur'), rem: q('.rem'), bar: q('.bar'), po: q('.po'), poImg: q('.po img') };
+      posterShown = { url: '', ok: false };
       fitEls = FIT_LINES[v].map(function (sel) { return sel ? q(sel) : box; });
       painted = [];
     }
@@ -374,9 +412,27 @@
         paint(parts.bar, 'hidden', pct === null);
         if (pct !== null) parts.bar.firstElementChild.style.setProperty('--p', pct.toFixed(2) + '%');
       }
+      paintPoster();
       paint(box, 'hidden', false);
       alignInk();
       fitText();
+    }
+    // 포스터 칸(HP-925) — 옵션이 꺼져 있거나 포스터를 넣지 않는 모양(큰 시계가 아닌 셋 — 칸 자체가 없다)이면 아무것도 하지 않는다(이미지를 부르지 않는다). 켜져 있으면 서버가 실은 TMDB
+    // 경로로 이미지를 부르고, 다 받은 뒤에만 카드에 .has-po 를 붙여 보인다. 경로가 없거나(포스터 없는 작품) 받는 중·받지 못했으면 종전 카드 그대로다.
+    // 작품이 바뀌면 경로가 달라져 새 이미지를 받을 때까지 종전 카드로 돌아간다(같은 작품의 다음 화는 경로가 같아 그대로 보인다).
+    function paintPoster() {
+      if (!parts.po) return;
+      if (!posterWanted(posterOn, hash.v)) { paint(parts.po, 'hidden', true); if (box.classList.contains('has-po')) box.classList.remove('has-po'); return; }
+      var url = posterUrl(last && last.posterPath);
+      if (url !== posterShown.url) {
+        var mine = posterShown = { url: url, ok: false };
+        parts.poImg.onload = function () { if (posterShown === mine) { mine.ok = true; render(); } };
+        parts.poImg.onerror = function () { if (posterShown === mine) mine.ok = false; };
+        if (url) parts.poImg.src = url; else parts.poImg.removeAttribute('src');
+      }
+      var ok = posterShown.ok;
+      if (box.classList.contains('has-po') !== ok) box.classList.toggle('has-po', ok);
+      paint(parts.po, 'hidden', !ok);
     }
 
     // 안전장치(HP-869) — 방송 PC 글꼴이 넓어 한 줄이 카드 안쪽 폭을 넘을 때만 그 줄의 글자를 줄인다(--k). 카드 크기는 그대로다. 다시 재는 것은
@@ -388,7 +444,7 @@
       if (!line) return;
       var els = line.getElementsByTagName('*'), shown = '';
       for (var i = 0; i < els.length; i++) shown += els[i].hidden ? '0' : '1';
-      var key = fontGen + '|' + document.documentElement.className + '|' + innerWidth + 'x' + innerHeight + '|' + digitShape(line.textContent) + '|' + shown;
+      var key = fontGen + '|' + document.documentElement.className + (box.classList.contains('has-po') ? ' has-po' : '') + '|' + innerWidth + 'x' + innerHeight + '|' + digitShape(line.textContent) + '|' + shown;
       if (line.getAttribute('data-fit-key') === key) return;
       line.style.setProperty('--k', '1');
       var k = 1;
@@ -473,7 +529,7 @@
       inflight = ctrl;
       var timeout = ctrl ? setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS) : null;
       var sentAt = performance.now();
-      var url = apiBase(metaBase, hash.env) + '/api/v1/rooms/stream-overlay?t=' + encodeURIComponent(token);
+      var url = apiBase(metaBase, hash.env) + '/api/v1/rooms/stream-overlay?t=' + encodeURIComponent(token) + (posterWanted(posterOn, hash.v) ? '&poster=1' : '');
       return fetch(url, { cache: 'no-store', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined })
         .then(function (res) {
           if (token !== hash.token) return POLL_MS;
@@ -505,8 +561,19 @@
     window.addEventListener('hashchange', function () {
       var before = hash;
       hash = readHash(location.hash);
-      if (hash.v !== before.v || hash.fit !== before.fit) { useVersion(hash.v, hash.fit); shownPos = null; shownKey = null; }
-      if (hash.token === before.token && hash.env === before.env) { render(); return; } // 버전·폭 모드만 바뀌었다 — 받은 값으로 바로 다시 그린다
+      var wantedBefore = posterWanted(posterOn, before.v);
+      posterOn = readPoster(location.hash);
+      var wanted = posterWanted(posterOn, hash.v);
+      if (hash.v !== before.v || hash.fit !== before.fit || wanted !== wantedBefore) { useVersion(hash.v, hash.fit); shownPos = null; shownKey = null; }
+      if (hash.token === before.token && hash.env === before.env) {
+        render(); // 버전·폭 모드·포스터 옵션만 바뀌었다 — 받은 값으로 바로 다시 그린다
+        if (wanted === wantedBefore) return;
+        // 포스터 옵션이 바뀌었다(HP-925) — 받아 둔 응답에는 포스터 경로가 없거나(막 켬) 필요 없으니(막 끔) 바로 다시 묻는다
+        if (inflight) inflight.abort();
+        clearTimeout(timer);
+        loop();
+        return;
+      }
       last = null;
       render();
       if (inflight) inflight.abort(); // 옛 토큰의 요청을 거둔다
