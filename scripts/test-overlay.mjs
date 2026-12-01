@@ -15,9 +15,11 @@ const invite = read('docs/invite/index.html');
 const block = /\/\* overlayView:start \*\/([\s\S]*?)\/\* overlayView:end \*\//.exec(page);
 assert.ok(block, '오버레이 페이지에 순수 함수 구간(overlayView:start~end)이 있다');
 const { formatEpisodeLabel, formatClock, overlayView: rawView, steadyPosition, formatRemain, timesFor, readHash, apiBase, PLATFORM_NAMES,
-  episodeCode, chooseVersion, progressPct, VERSIONS, VERSION_SOURCE, CHIP_TEXT, MARK_TEXT, MARK_ICON, inkShiftEm, digitShape, shrinkFactor, FIT_MIN_K } = new Function(
+  episodeCode, chooseVersion, progressPct, VERSIONS, VERSION_SOURCE, CHIP_TEXT, MARK_TEXT, MARK_ICON, inkShiftEm, digitShape, shrinkFactor, FIT_MIN_K,
+  readPoster, posterWanted, posterUrl, POSTER_SOURCE, TMDB_POSTER_BASE } = new Function(
   `${block[1]}; return { formatEpisodeLabel, formatClock, overlayView, steadyPosition, formatRemain, timesFor, readHash, apiBase, PLATFORM_NAMES,
-    episodeCode, chooseVersion, progressPct, VERSIONS, VERSION_SOURCE, CHIP_TEXT, MARK_TEXT, MARK_ICON, inkShiftEm, digitShape, shrinkFactor, FIT_MIN_K };`)();
+    episodeCode, chooseVersion, progressPct, VERSIONS, VERSION_SOURCE, CHIP_TEXT, MARK_TEXT, MARK_ICON, inkShiftEm, digitShape, shrinkFactor, FIT_MIN_K,
+    readPoster, posterWanted, posterUrl, POSTER_SOURCE, TMDB_POSTER_BASE };`)();
 // 화면 글자만 견준다 — 카드 칸(work·ep·chip·mark …)과 pos(초)·key(흐름)·duration(길이)은 아래에서 따로 본다.
 const overlayView = (d, e) => { const v = rawView(d, e); if (!v) return v; const { platform, title, time, state, wait } = v; return { platform, title, time, state, wait }; };
 
@@ -172,7 +174,7 @@ assert.doesNotMatch(page, /data-v="(cam|frame)"/, '채택하지 않은 캠 하�
 assert.match(page, /<html lang="ko" class="v-corner">/, '처음 글자 크기 기준은 코너 카드');
 assert.match(page, /useVersion\(hash\.v, hash\.fit\);/, '해시의 버전(과 폭 모드)으로 카드를 고른다');
 assert.match(page, /useVersion\(hash\.v, hash\.fit\);\s*setInterval\(render, TICK_MS\);/, '해시의 폭 모드도 처음부터 쓴다');
-assert.match(page, /if \(hash\.v !== before\.v \|\| hash\.fit !== before\.fit\) \{ useVersion\(hash\.v, hash\.fit\);/, '해시가 바뀌면 버전·폭 모드도 다시 고른다');
+assert.match(page, /if \(hash\.v !== before\.v \|\| hash\.fit !== before\.fit \|\| wanted !== wantedBefore\) \{ useVersion\(hash\.v, hash\.fit\);/, '해시가 바뀌면 버전·폭 모드(와 포스터 옵션)도 다시 고른다');
 assert.match(page, /document\.documentElement\.className = 'v-' \+ v \+ \(fit \? ' fit' : ''\);/, 'fit=1 은 html.fit 로 건다');
 // 치수는 rem 으로만 — px 로 쓰면 소스를 키울 때 같이 커지지 않는다(카드 스타일 구간)
 const cardCss = page.slice(page.indexOf('.ov {'), page.indexOf('</style>'));
@@ -317,8 +319,8 @@ assert.equal(shrinkFactor(0, 10, 1), 1, '상자가 없으면 그대로');
 assert.equal(shrinkFactor(NaN, 10, 0.8), 0.8);
 const fitBody = /function fitLine\(line\) \{([\s\S]*?)\n    \}/.exec(page);
 assert.ok(fitBody, 'fitLine 이 있다');
-assert.match(fitBody[1], /var key = fontGen \+ '\|' \+ document\.documentElement\.className \+ '\|' \+ innerWidth \+ 'x' \+ innerHeight \+ '\|' \+ digitShape\(line\.textContent\) \+ '\|' \+ shown;/,
-  '다시 재는 열쇠 — 글꼴·폭 모드·소스 크기·숫자를 0 으로 바꾼 글자·보이는 칸');
+assert.match(fitBody[1], /var key = fontGen \+ '\|' \+ document\.documentElement\.className \+ \(box\.classList\.contains\('has-po'\) \? ' has-po' : ''\) \+ '\|' \+ innerWidth \+ 'x' \+ innerHeight \+ '\|' \+ digitShape\(line\.textContent\) \+ '\|' \+ shown;/,
+  '다시 재는 열쇠 — 글꼴·폭 모드·포스터가 들어간 카드인지·소스 크기·숫자를 0 으로 바꾼 글자·보이는 칸');
 assert.match(fitBody[1], /if \(line\.getAttribute\('data-fit-key'\) === key\) return;/, '모양이 같으면 다시 재지 않는다(글자 크기가 떨리지 않게)');
 assert.match(page, /var FIT_LINES = \{ corner: \['\.top', '\.row'\], clock: \['\.top', '\.now', '\.foot'\], chip: \[''\], bar: \[\] \};/,
   '재는 줄 — 큰 시계의 윗줄·큰 숫자·아랫줄, 코너 카드의 두 줄, 미니 칩 한 줄');
@@ -327,10 +329,71 @@ for (const [sel, base] of [['.v-corner-card .now', 56], ['.v-corner-card .dim', 
   assert.match(rule(sel), new RegExp('font-size: calc\\(' + base + 'rem \\* var\\(--k, 1\\)\\);'), sel + ' 글자 크기는 --k 를 따른다');
 }
 assert.doesNotMatch(rule('.v-chip-card'), /padding: calc/, '미니 칩 안쪽 여백은 카드 크기라 줄이지 않는다');
-// 법적 게이트 — 포스터·스틸컷·플랫폼 로고(이미지) 없음
+// 법적 게이트 — 이미지는 TMDB 포스터 하나뿐, poster=1 일 때만(HP-925). 스틸컷·플랫폼 로고·배경 그림은 없다.
 // 글꼴(HP-869)의 @font-face 만 url( 을 쓴다 — 그것을 빼고 본다(글꼴 검사는 아래)
 const fontFaces = page.match(/@font-face \{[^}]*\}/g) || [];
-assert.doesNotMatch(page.replace(/@font-face \{[^}]*\}/g, ''), /<img|<image|background-image|url\(/, '이미지를 싣지 않는다(포스터·로고 없음) — 상태 그림은 인라인 SVG 도형뿐(HP-817)');
+const PO_IMG = '<span class="po" hidden><img alt="" referrerpolicy="no-referrer"></span>';
+assert.equal(page.split(PO_IMG).length - 1, 3, '포스터 칸은 코너 카드·플레이어 바·큰 시계에 하나씩, 감춘 채·주소 없이 시작한다');
+for (const v of VERSIONS) {
+  const card = new RegExp('<div class="ov v-' + v + '-card" data-v="' + v + '" hidden>([\\s\\S]*?)\\n  </div>').exec(page)[1];
+  assert.equal(card.includes(PO_IMG), v !== 'chip', v + (v === 'chip' ? ' — 미니 칩에는 포스터 칸이 없다' : ' 카드에 포스터 칸'));
+}
+assert.doesNotMatch(page.replace(/@font-face \{[^}]*\}/g, '').split(PO_IMG).join(''), /<img|<image|background-image|url\(/,
+  '포스터 칸 말고는 이미지를 싣지 않는다(로고·배경 그림 없음) — 상태 그림은 인라인 SVG 도형뿐(HP-817)');
+// 바깥 주소는 셋뿐이다 — 운영 API·개발 API·TMDB 이미지. 그 밖의 호스트(OTT 이미지 서버 포함)는 페이지 코드에 없다.
+assert.deepEqual([...new Set(code.match(/https?:\/\/[A-Za-z0-9.-]+/g))].sort(), ['https://api.replix-dev.site', 'https://api.replix.tv', 'https://image.tmdb.org'],
+  '페이지가 아는 바깥 호스트 — 우리 API 둘과 image.tmdb.org 뿐');
+assert.equal(TMDB_POSTER_BASE, 'https://image.tmdb.org/t/p/w342', '포스터는 TMDB 참조뿐이다');
+assert.equal((code.match(/\.src = /g) || []).length, 1, '이미지 주소를 거는 곳은 한 곳');
+assert.match(code, /var url = posterUrl\(last && last\.posterPath\);[\s\S]{0,400}if \(url\) parts\.poImg\.src = url; else parts\.poImg\.removeAttribute\('src'\);/,
+  '이미지 주소는 posterUrl 이 조립한 TMDB 주소로만 건다');
+assert.doesNotMatch(code, /last\.(?!posterPath\b)[A-Za-z]/, '응답에서 포스터 경로 말고 따로 꺼내 쓰는 칸은 없다(나머지는 overlayView 가 고른 식별 정보·위치뿐)');
+// 경로 꼴 — '/파일명.확장자' 만. 주소 전체·스킴·다른 호스트·경로 구분자·쿼리는 받지 않는다
+assert.equal(posterUrl('/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg'), 'https://image.tmdb.org/t/p/w342/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg');
+assert.equal(posterUrl('/abc_DEF-123.png'), 'https://image.tmdb.org/t/p/w342/abc_DEF-123.png');
+for (const bad of [undefined, null, '', 12, {}, 'abcdef123.jpg', 'https://evil.example/abcdef123.jpg', '//evil.example/abcdef123.jpg', '/../abcdef123.jpg',
+  '/a/bcdef123.jpg', '/abcdef123.svg', '/abcdef123.jpg?x=1', '/abcdef123.jpg#x', '/abc def123.jpg', '/abcdef123.jpg\n', 'javascript:alert(1)', 'data:image/png;base64,AAAA',
+  '/@evil.example/abcdef123.jpg', '/ab.jpg', '/' + 'a'.repeat(65) + '.jpg']) {
+  assert.equal(posterUrl(bad), '', '포스터 경로 꼴이 아니면 부르지 않는다 — ' + JSON.stringify(bad));
+}
+// 옵션 — poster 가 '1' 일 때만, 포스터를 넣는 모양(코너 카드·플레이어 바·큰 시계)에서만
+assert.equal(readPoster('#t=abc&poster=1'), true);
+assert.equal(readPoster('#t=abc&v=clock&fit=1&poster=1&env=dev'), true);
+for (const off of ['#t=abc', '', '#t=abc&poster=', '#t=abc&poster=0', '#t=abc&poster=true', '#t=abc&poster=11', '#t=abc&Poster=1']) {
+  assert.equal(readPoster(off), false, "poster 는 '1' 일 때만(기본 끔) — " + JSON.stringify(off));
+}
+assert.deepEqual(readHash('#t=abc&poster=1'), { token: 'abc', env: '', v: 'corner', fit: false }, '포스터 옵션은 토큰·버전·폭 모드 읽기를 바꾸지 않는다');
+assert.deepEqual(Object.keys(POSTER_SOURCE), ['corner', 'bar', 'clock'], '미니 칩은 포스터를 넣지 않는다');
+for (const v of VERSIONS) {
+  assert.equal(posterWanted(true, v), v !== 'chip');
+  assert.equal(posterWanted(false, v), false, '끄면 어느 모양에도 없다');
+  assert.equal(posterWanted('1', v), false, 'true 일 때만');
+}
+// 켰을 때의 글자 크기 기준 = 포스터를 넣은 권장 소스 크기. 플레이어 바는 종전 그대로라 규칙이 따로 없다
+for (const v of Object.keys(POSTER_SOURCE)) {
+  const [w, h] = POSTER_SOURCE[v];
+  const same = w === VERSION_SOURCE[v][0] && h === VERSION_SOURCE[v][1];
+  const re = new RegExp('html\\.po\\.v-' + v + ' \\{ font-size: min\\(calc\\(100vw / ' + w + '\\), calc\\(100vh / ' + h + '\\)\\); \\}');
+  if (same) assert.doesNotMatch(page, new RegExp('html\\.po\\.v-' + v + ' '), v + ' 는 포스터를 켜도 소스 크기가 같다');
+  else assert.match(page, re, v + ' 포스터를 켠 글자 크기 기준이 권장 소스 크기(' + w + '×' + h + ')와 같다');
+  assert.equal(h, VERSION_SOURCE[v][1], v + ' 포스터를 켜도 소스 높이는 같다 — 글자 줄의 크기가 그대로다');
+}
+assert.deepEqual(POSTER_SOURCE.corner, [560, 200]);
+assert.deepEqual(POSTER_SOURCE.clock, [600, 360]);
+// 끈 상태 — 묻는 주소가 종전과 같고(&poster=1 없음) 이미지를 부르지 않는다. 켠 상태에서만 조회에 붙인다
+assert.match(page, /\+ encodeURIComponent\(token\) \+ \(posterWanted\(posterOn, hash\.v\) \? '&poster=1' : ''\);/, '조회에는 포스터를 넣는 모양에서 켰을 때만 &poster=1');
+assert.match(page, /if \(!posterWanted\(posterOn, hash\.v\)\) \{ paint\(parts\.po, 'hidden', true\); if \(box\.classList\.contains\('has-po'\)\) box\.classList\.remove\('has-po'\); return; \}\s*var url = posterUrl/,
+  '옵션이 꺼져 있으면 주소를 만들기 전에 돌아간다 — 바깥 요청 0(HP-869)');
+assert.match(page, /if \(posterWanted\(posterOn, v\)\) document\.documentElement\.classList\.add\('po'\);/, '켠 모양에서만 html.po');
+assert.match(page, /if \(wanted === wantedBefore\) return;[\s\S]{0,200}if \(inflight\) inflight\.abort\(\);\s*clearTimeout\(timer\);\s*loop\(\);/, '포스터 옵션이 바뀌면 바로 다시 묻는다');
+// 포스터가 없으면(경로 없음·받는 중·실패) 종전 카드 — 넓힌 폭·왼쪽 여백은 이미지를 다 받은 카드(.has-po)에만 붙는다. 대신 채우는 그림·출처 글자는 없다
+assert.match(page, /parts\.poImg\.onload = function \(\) \{ if \(posterShown === mine\) \{ mine\.ok = true; render\(\); \} \};/, '다 받은 뒤에만 보인다');
+assert.match(page, /if \(box\.classList\.contains\('has-po'\) !== ok\) box\.classList\.toggle\('has-po', ok\);\s*paint\(parts\.po, 'hidden', !ok\);/);
+for (const sel of ['.v-corner-card', '.v-bar-card', '.v-clock-card']) assert.doesNotMatch(rule(sel), /104rem|87rem|142rem|520rem|556rem/, sel + ' 종전 카드 규칙은 그대로');
+assert.match(page, /\.v-corner-card\.has-po \{ width: 520rem; padding-left: 104rem; \}/);
+assert.match(page, /\.v-clock-card\.has-po \{ width: 556rem; padding-left: 142rem; \}/);
+assert.match(page, /\.v-bar-card\.has-po \{ padding-left: 87rem; \}/, '플레이어 바는 띠 크기가 그대로다');
+assert.doesNotMatch(code, /po-ph|class="cr"|출처|credit|po-a|po-b|po-c|[?&#]pl=|'pl'/, '시안의 다른 배치·대신 채우는 판·카드 안 출처 글자는 없다');
 
 // ── HP-869 글꼴 — 숫자·영문 Replix Timer Digits(Source Sans 3), 한글 Replix Timer KR(본고딕). 같은 출처의 파일만, 실은 글꼴이 준비된 뒤 그린다
 assert.equal(fontFaces.length, 2, '@font-face 둘');
