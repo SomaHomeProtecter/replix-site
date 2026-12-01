@@ -213,27 +213,39 @@ assert.match(src, /a\.setOptOut\(false\); a\.reset\(\);[\s\S]{0,160}loadReplay\(
 assert.match(src, /indexedDB\.deleteDatabase\(d\.name\)/, '철회 시 SDK 가 만든 IndexedDB 도 지운다');
 // 처리방침과 코드의 시행일이 갈라지면 방침이 거짓말이 된다 — 한쪽만 고치면 여기서 깨진다.
 const privacy = read('docs/privacy.html');
+/* 개정마다의 공고일·시행일·바뀐 내용은 문서 끝 '개정 이력' 표에 있다(HP-923 — 머리에는 지금 시행일 한 줄만 둔다).
+   historyRow 는 그 표에서 시행일(주면 공고일·바뀐 내용 첫머리까지)이 맞는 줄을 찾는 정규식이다. */
+const historyRow = (effectiveDate, announced = '\\d{4}-\\d{2}-\\d{2}', lead = '') =>
+  new RegExp(`<tr><td class="nowrap">${announced}</td><td class="nowrap">${effectiveDate}</td>\\s*<td>${lead}`);
+assert.match(privacy, /<h2 id="history">개정 이력<\/h2>\s*<div class="doc-table-scroll"><table class="doc-table wide">\s*<tr><th>공고일<\/th><th>시행일<\/th><th>바뀐 내용<\/th><\/tr>/,
+  '개정 이력 표가 있다');
+assert.match(privacy, /<p class="doc-meta">시행일 \d{4}-\d{2}-\d{2} <a class="doc-history-link" href="#history">개정 이력 보기<\/a><\/p>/,
+  '머리에는 시행일 한 줄과 개정 이력 링크만 둔다');
+assert.equal((privacy.match(/class="doc-meta"/g) || []).length, 1, '머리에 개정 설명 문단을 쌓지 않는다 — 설명은 개정 이력 표에만');
 const effective = new Date(a.REPLAY_FROM + 9 * 3600 * 1000).toISOString().slice(0, 10);
-assert.ok(privacy.includes('시행일 ' + effective), `privacy.html 시행일이 ${effective} 여야 한다`);
+assert.match(privacy, historyRow(effective), `privacy.html 개정 이력에 시행일 ${effective} 줄이 있어야 한다`);
 assert.match(privacy, /화면 조작 기록/, '처리방침이 리플레이 수집을 밝힌다');
 assert.match(privacy, /30일/, '리플레이 보유 기간');
 const gaEffective = new Date(a.GA_FROM + 9 * 3600 * 1000).toISOString().slice(0, 10);
-assert.ok(privacy.includes('시행일 ' + gaEffective), `privacy.html 에 GA 시행일 ${gaEffective} 가 있어야 한다`);
+assert.match(privacy, historyRow(gaEffective), `privacy.html 개정 이력에 GA 시행일 ${gaEffective} 줄이 있어야 한다`);
 assert.match(privacy, /Google Analytics/, '처리방침이 GA 수신을 밝힌다(위탁·국외 이전)');
 assert.match(privacy, /_ga/, '처리방침이 GA 쿠키를 밝힌다(자동 수집 장치)');
 assert.match(privacy, /14개월/, 'GA 보유 기간 — GA 관리의 데이터 보관 설정과 같아야 한다');
 assert.match(privacy, /한국 시간대/, '처리방침이 옵트아웃 범위(한국 시간대 접속)를 밝힌다(HP-466)');
-assert.match(privacy, /작품 탐색의 로그인\s+정보와도 결합하지 않습니다/, '작품 탐색까지 옵트아웃 — 로그인과 결합하지 않는다는 조건을 밝힌다');
+assert.match(privacy, /로그인 정보\(작품 탐색의 로그인 정보를\s+포함합니다\)나 IP 주소와 결합하지 않습니다/, '작품 탐색까지 옵트아웃 — 로그인과 결합하지 않는다는 조건을 밝힌다');
 assert.match(src, /function track\(name, props\) \{\s*send\(function \(a\) \{ a\.track\(name, Object\.assign\(commonProps\(\), props \|\| \{\}\)\); \}\);/,
   '웹 이벤트에 회원 식별값을 붙이지 않는다(setUserId 금지) — 붙이는 순간 옵트아웃 근거가 무너진다');
 assert.doesNotMatch(src, /setUserId|identify\(/, '웹 계측은 사람을 식별하지 않는다(옵트아웃의 전제)');
-assert.match(privacy, /화면 조작 기록은 첫 화면에 한국 시간대에서 접속한 경우 별도\s+동의 없이\(거부하지 않은 경우\) 이루어지며/,
-  '6항 — 랜딩·한국 시간대 리플레이 옵트아웃(2026-10-10)을 밝힌다');
-assert.match(privacy, /작품 탐색과 그 밖의 지역에서는 명시적으로 동의한\s+경우에만 이루어집니다/, '6항 — 작품 탐색·해외 리플레이는 동의 유지');
-assert.match(privacy, /첫 화면에 한국 시간대에서 접속한 경우\(거부하지 않은 경우\), 그리고\s+첫 화면·작품 탐색에서 화면 조작 기록을 허용한 경우/,
-  '1항 — 수집 항목이 랜딩 옵트아웃 녹화를 밝힌다');
+// 9항 '도구별 수집 기준' 표의 줄 — 도구·쓰는 곳·한국 시간대·그 밖의 지역 순.
+assert.match(privacy, /<tr><td>화면 조작 기록<\/td><td>웹사이트 첫 화면<\/td>\s*<td>별도 동의 없이 기록합니다\(거부하지 않은 경우\)\.<\/td>\s*<td>명시적으로 동의한 경우에만 기록합니다\.<\/td><\/tr>/,
+  '9항 — 랜딩·한국 시간대 리플레이 옵트아웃(2026-10-10)을 밝히고, 그 밖의 지역은 동의 유지');
+assert.match(privacy, /<tr><td>화면 조작 기록<\/td><td>웹사이트 작품 탐색<\/td>\s*<td colspan="2">명시적으로 동의한 경우에만 기록합니다\.<\/td><\/tr>/,
+  '9항 — 작품 탐색 리플레이는 어디서 접속하든 동의 유지');
+assert.match(privacy, /첫 화면에 한국 시간대에서 접속한 경우\(거부하지 않은 경우\)와,\s+첫 화면이나 작품 탐색에서 화면 조작 기록을 허용한 경우/,
+  '2항 — 수집 항목이 랜딩 옵트아웃 녹화를 밝힌다');
 const roEffective = new Date(a.REPLAY_OPTOUT_FROM + 9 * 3600 * 1000).toISOString().slice(0, 10);
-assert.ok(privacy.includes('시행일 ' + roEffective), `privacy.html 에 랜딩 리플레이 옵트아웃 시행일 ${roEffective} 가 있어야 한다`);
+assert.match(privacy, historyRow(roEffective, '2026-10-10', '웹사이트 첫 화면의 화면 조작 기록을, 한국 시간대에서 접속한 경우 별도 동의 없이'),
+  `privacy.html 개정 이력에 랜딩 리플레이 옵트아웃 시행일 ${roEffective} 줄이 있어야 한다`);
 assert.doesNotMatch(src, /_consent !== 'granted' \|\| !replayOn/, '리플레이 게이트는 replaying()(replayFor) 하나로 — 허용 전용 게이트가 되살아나면 옵트아웃이 조용히 죽는다');
 assert.match(src, /function replaying\(\) \{[\s\S]*?replayFor\(_consent, optOutNow\(\), surfaceOf\(location\.pathname\), replayOptOutNow\(\)\)/,
   '런타임 게이트가 순수 함수 replayFor 를 쓴다(위 표가 곧 동작)');
@@ -249,10 +261,10 @@ assert.match(src, /<div class="rx-consent-actions"><button type="button" class="
 const bannerCss = /var BANNER_CSS = ([\s\S]*?);\n/.exec(src)[1];
 assert.match(bannerCss, /\.rx-deny\{background:rgba\(255,255,255,\.14\)/, '거부도 허용처럼 채운 버튼 — 테두리만 남겨 덜 보이게 하지 않는다(눈속임 설계 유형⑨)');
 assert.doesNotMatch(bannerCss, /\.rx-consent-detail\{[^}]*display/, '세부에 display 를 선언하면 [hidden] 이 져서 늘 펼쳐진다');
-assert.match(privacy, /다른 이용자가 쓴 평가·채팅과\s+닉네임/, '처리방침이 작품 탐색 녹화에서 가리는 것을 밝힌다');
+assert.match(privacy, /다른 이용자가 쓴\s+평가와 채팅, 다른 이용자의 닉네임/, '처리방침이 작품 탐색 녹화에서 가리는 것을 밝힌다');
 // 옛 문구는 '확장 프로그램'이라 불렀다(2026-10-04부터 '익스텐션') — 어느 표기로 되살아나도 잡는다.
 assert.doesNotMatch(privacy, /작품 탐색 화면과 (?:확장\s+프로그램|익스텐션)에서는 기록하지 않습니다/, '작품 탐색도 녹화한다 — 옛 문구가 남으면 방침이 거짓말');
-assert.match(privacy, /익스텐션의 이용 분석[^.]*명시적으로 동의한 경우에만/, '익스텐션은 동의 유지(웹스토어 정책·회원 식별값 결합)');
+assert.match(privacy, /<tr><td>Amplitude 이용 분석<\/td><td>익스텐션<\/td>\s*<td colspan="2">익스텐션의 이용 분석은 이용자가 익스텐션에서 명시적으로 동의한 경우에만 이루어집니다/, '익스텐션은 동의 유지(웹스토어 정책·회원 식별값 결합)');
 // GA 도 동의 뒤 동적 로드만, 철회하면 전송을 막고 쿠키를 지운다.
 assert.doesNotMatch(index, /googletagmanager|gtag\(/, 'GA 도 동의 뒤 스크립트로만 로드한다(정적 태그 금지)');
 assert.doesNotMatch(read('docs/catalog/index.html'), /googletagmanager/, '카탈로그 산출물에도 정적 GA 태그 금지');
@@ -600,14 +612,14 @@ assert.doesNotMatch(src, /'init', META_PIXEL_ID, /, '고급 매칭(init 의 셋�
 assert.match(src, /function ensureMeta\(\) \{\s*if \(_meta !== 'idle' \|\| _metaBlocked \|\| _internal \|\| !collecting\(\) \|\| !metaOn\(/, '픽셀도 collecting() 게이트 뒤');
 assert.match(src, /function revoke\(\) \{[\s\S]*?_metaBlocked = true;[\s\S]{0,160}window\.fbq\('consent', 'revoke'\)/, '철회 시 픽셀 전송 보류·이 페이지에서 다시 부르지 않음');
 assert.match(src, /\/\^_fb\[pc\]\$\//, '철회 시 _fbp·_fbc 쿠키 삭제');
-// 처리방침과 코드의 시행일 — Meta 픽셀 개정(2026-10-20)은 HP-691 개정 뒤로 '이전 개정'이 됐다. 그 시행일이 META_FROM 과 같아야 한다.
+// 처리방침과 코드의 시행일 — Meta 픽셀 개정(2026-10-20)은 개정 이력 표의 한 줄이다. 그 시행일이 META_FROM 과 같아야 한다.
 const metaEffective = new Date(a.META_FROM + 9 * 3600 * 1000).toISOString().slice(0, 10);
-assert.match(privacy, new RegExp(`<p class="doc-meta">이전 개정: 공고일 2026-10-20 · 시행일 ${metaEffective} — 웹사이트 첫 화면에 광고 성과 측정 도구인 Meta 픽셀`),
+assert.match(privacy, historyRow(metaEffective, '2026-10-20', '웹사이트 첫 화면에 광고 성과 측정 도구인 Meta 픽셀'),
   `privacy.html 의 Meta 픽셀 개정 시행일이 ${metaEffective} 여야 한다`);
-assert.match(privacy, /<tr><td>Meta Platforms, Inc\./, '6항 국외 이전 표에 Meta');
+assert.match(privacy, /<tr><td>Meta Platforms, Inc\./, '7항 국외 이전 표에 Meta');
 assert.match(privacy, /_fbp/, '처리방침이 Meta 쿠키를 밝힌다(자동 수집 장치)');
-assert.match(privacy, /광고 성과 측정 및 광고 노출 최적화\(웹사이트의 Google Analytics·Meta 픽셀 정보\)/, '2항 목적');
-assert.match(privacy, /작품 탐색과 익스텐션에서는 Meta 픽셀을\s+쓰지 않습니다/, '1항 — 픽셀 범위(첫 화면만)');
+assert.match(privacy, /광고 성과 측정 및 광고 노출 최적화\(웹사이트의 Google Analytics와 Meta 픽셀 정보\)/, '1항 목적');
+assert.match(privacy, /작품 탐색과 익스텐션에서는 Meta 픽셀을\s+쓰지 않습니다/, '2항·9항 — 픽셀 범위(첫 화면만)');
 
 // ═══ HP-691 Google 광고 클릭 식별값 → GA 페이지 주소에만 ═══════════════════════════════════════
 // 유튜브(Google Ads)가 GA4 전환(설치 버튼 클릭)을 광고 클릭에 이으려면 GA 수집 요청 주소에 gclid 가 있어야 한다.
@@ -632,13 +644,13 @@ assert.equal(a.gaClickOn('replix.tv', a.GA_CLICK_FROM), true);
 assert.equal(a.gaClickOn('localhost', 0), true, '운영이 아닌 곳은 날짜와 무관(로컬은 collecting 의 디버그 표시가 따로 막는다)');
 assert.match(src, /if \(gaClickOn\(location\.hostname, Date\.now\(\)\)\) _gaClick = gaClickParts\(f\.rest\);\s*var c = stripClickIds\(f\.rest\);/,
   '주소에서 지우기 바로 전에 받아 둔다(부트 첫 줄 — SDK·리플레이·픽셀이 붙기 전)');
-// 처리방침과 코드의 시행일 — 이 개정(2026-10-21)은 HP-282 개정(2026-10-23 공고) 뒤로 '직전 개정'이 됐다(다음 개정 뒤에는 '이전 개정').
+// 처리방침과 코드의 시행일 — 이 개정(2026-10-21)은 개정 이력 표의 한 줄이다.
 const gclickEffective = new Date(a.GA_CLICK_FROM + 9 * 3600 * 1000).toISOString().slice(0, 10);
-assert.match(privacy, new RegExp(`<p class="doc-meta">(?:직전|이전) 개정: 공고일 2026-10-21 · 시행일 ${gclickEffective} — 웹사이트에 Google 광고`),
+assert.match(privacy, historyRow(gclickEffective, '2026-10-21', 'Google 광고\\(유튜브 광고 등\\)를 눌러 웹사이트에 들어온 경우 그 광고 클릭 식별값'),
   `privacy.html 의 Google 광고 클릭 식별값 개정 시행일이 ${gclickEffective} 여야 한다`);
-assert.match(privacy, /Google 광고를 눌러 들어온 경우 그 광고 클릭\s+식별값/, '1항 GA 수집 항목');
-assert.match(privacy, /Google Analytics: 기기 식별값·방문 페이지·Google 광고 클릭 식별값·이벤트/, '5항 처리 위탁 표');
-assert.match(privacy, /Google 광고 클릭\s+식별값\(Google 광고로 들어온 경우\)/, '6항 국외 이전 표');
+assert.match(privacy, /Google 광고를 눌러 들어온 경우\s+그 광고 클릭 식별값/, '2항 GA 수집 항목');
+assert.match(privacy, /Google Analytics: 기기 식별값, 방문 페이지, Google 광고 클릭\s+식별값, 이벤트/, '6항 처리 위탁 표');
+assert.match(privacy, /Google 광고 클릭 식별값\(Google\s+광고로 들어온 경우\)/, '7항 국외 이전 표');
 
 // ═══ HP-700 Google 광고 재방문 — GA 에는 유입으로 싣지 않는다 ═══════════════════════════════
 // 부트는 gclid 만 주소창에서 지우고 utm·gad_* 는 남긴다. 그 주소가 새로 고침·탭 복원·방문 기록으로 다시 열리면 GA 가 utm 만 보고

@@ -13,12 +13,16 @@ const pngSize = (p) => { const b = bytes(p); assert.equal(b.toString('ascii', 1,
 // ① 처리방침 — 표는 전부 가로 스크롤 상자 안에 있다. 넓은 표(국외 이전 6열)가 휴대폰에서 화면을 넘으면
 //    body overflow-x:hidden 으로는 페이지 전체가 좌우로 흔들리는 것을 못 막는다(2026-10-02 실측 287px).
 const privacy = read('docs/privacy.html');
-const tables = (privacy.match(/<table class="doc-table">/g) || []).length;
-const wrapped = (privacy.match(/<div class="doc-table-scroll">\s*<table class="doc-table">/g) || []).length;
+const tables = (privacy.match(/<table class="doc-table(?: wide)?">/g) || []).length;
+const wrapped = (privacy.match(/<div class="doc-table-scroll">\s*<table class="doc-table(?: wide)?">/g) || []).length;
 assert.ok(tables >= 4, `처리방침 표가 있다(${tables})`);
 assert.equal(wrapped, tables, '모든 표가 .doc-table-scroll 안에 있다');
 assert.equal((privacy.match(/<div class="doc-table-scroll">/g) || []).length, (privacy.match(/<\/table>\s*<\/div>/g) || []).length, '상자는 표마다 닫힌다');
 assert.match(privacy, /\.doc-table-scroll \{[^}]*overflow-x: auto/, '상자가 가로로 스크롤된다');
+// 약관의 개정 이력 표도 같은 상자 안에 있다(HP-923).
+const terms = read('docs/terms.html');
+assert.equal((terms.match(/<table/g) || []).length, (terms.match(/<div class="doc-table-scroll">\s*<table class="doc-table(?: wide)?">/g) || []).length, '약관의 표도 전부 .doc-table-scroll 안에 있다');
+assert.match(terms, /\.doc-table-scroll \{[^}]*overflow-x: auto/, '약관의 상자도 가로로 스크롤된다');
 
 // ② 동의 배너 — 휴대폰 폭에서 여백·글자·버튼을 줄인다. 요약은 자르거나 말줄임하지 않고 늘 다 보인다. 접는 것은 [자세히]로
 //    펼치는 세부([hidden])뿐이다(HP-585 — 2026-10-12 조현빈 결정으로 HP-478 의 '접지 않는다'를 대체, 문구 규칙은
