@@ -171,8 +171,11 @@
         <span class="hv-lab rx-mobile-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/></svg>PC로 설치 링크 보내기</span>
       </a>
       <p class="hv-note"><span class="rx-pc-only">무료 · 회원가입 30초 · 링크로 친구 초대</span><span class="rx-mobile-only">PC 크롬 웹스토어에서 <b>'리플릭스'</b>를 검색해도 돼요</span></p>
-      <!-- 휴대폰(760px 이하) — 지원 플랫폼을 설치 버튼 바로 밑에 작게 둔다. 아래 큰 줄은 휴대폰에서 숨긴다(HP-884, css/platforms.css) -->
-      <p class="hv-plat-m" aria-label="지원 OTT: 넷플릭스, 디즈니+, 라프텔, 티빙, 쿠팡플레이"><span class="pl pl-nf">넷플릭스</span><span class="pl pl-dp">디즈니+</span><span class="pl pl-lt">라프텔</span><span class="pl pl-tv">티빙</span><span class="pl pl-cp">쿠팡플레이</span></p>
+    </div>
+    <!-- 지원 OTT 휴대폰 자리(760px 이하에서만 보인다, HP-934). 이름을 고치면 섹션 끝의 .hv-plat-pc 도 같이 고친다. -->
+    <div class="hv-plat hv-plat-m">
+      <p class="hv-plat-lab" id="hv-plat-lab-m">같이 볼 수 있는 곳</p>
+      <ul class="hv-plat-names" aria-labelledby="hv-plat-lab-m"><li class="hv-plat-n hv-plat-nf">넷플릭스</li><li class="hv-plat-n hv-plat-dp">디즈니+</li><li class="hv-plat-n hv-plat-lt">라프텔</li><li class="hv-plat-n hv-plat-tv">티빙</li><li class="hv-plat-n hv-plat-cp">쿠팡플레이</li></ul>
     </div>
     </div>
     <div class="hx-vis">
@@ -217,11 +220,12 @@
       </div>
     </div>
   </div>
-  <!-- 지원 플랫폼 줄(HP-884) — 로고·워드마크 없이 이름 글자만 쓴다(css/platforms.css 머리 주석). 라프텔, 티빙, 쿠팡플레이의 첫 한 번 권한 허용 안내는
-       FAQ 에만 둔다(2026-11-17 조현빈). 순서는 지원한 순서(넷플릭스 → 디즈니+ → 라프텔 → 티빙 → 쿠팡플레이). 휴대폰은 버튼 밑 작은 칩(.hv-plat-m). -->
-  <div class="wrap hv-plat">
-    <p class="hv-plat-in"><span class="hv-plat-lab">지원 OTT</span>
-      <span class="hv-plat-names" role="list"><span role="listitem" class="pl pl-nf">넷플릭스</span><span role="listitem" class="pl pl-dp">디즈니+</span><span role="listitem" class="pl pl-lt">라프텔</span><span role="listitem" class="pl pl-tv">티빙</span><span role="listitem" class="pl pl-cp">쿠팡플레이</span></span></p>
+  <!-- 지원 OTT(HP-884, 모양은 HP-934) — 첫 화면 섹션의 맨 끝. 로고·워드마크 없이 이름 글자만 쓴다(css/platforms.css 머리 주석).
+       라프텔, 티빙, 쿠팡플레이의 첫 한 번 권한 허용 안내는 FAQ 에만 둔다(2026-11-17 조현빈). 순서는 지원한 순서(넷플릭스 → 디즈니+ → 라프텔 → 티빙 → 쿠팡플레이).
+       휴대폰(760px 이하)은 이 블록을 숨기고 설치 버튼 아래의 .hv-plat-m 을 보인다. -->
+  <div class="wrap hv-plat hv-plat-pc">
+    <p class="hv-plat-lab" id="hv-plat-lab">같이 볼 수 있는 곳</p>
+    <ul class="hv-plat-names" aria-labelledby="hv-plat-lab"><li class="hv-plat-n hv-plat-nf">넷플릭스</li><li class="hv-plat-n hv-plat-dp">디즈니+</li><li class="hv-plat-n hv-plat-lt">라프텔</li><li class="hv-plat-n hv-plat-tv">티빙</li><li class="hv-plat-n hv-plat-cp">쿠팡플레이</li></ul>
   </div>
 </section>
 
