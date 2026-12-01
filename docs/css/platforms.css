@@ -1,7 +1,7 @@
-/* 첫 화면 제목 길이 맞춤과 지원 플랫폼 줄(HP-884, 2026-11-17 조현빈 결정).
-   플랫폼 줄은 로고·워드마크·전용 서체를 쓰지 않고 이름 글자만 쓴다 — 라프텔 약관 11조③(상표·로고 사용권 없음),
+/* 첫 화면 제목 길이 맞춤과 지원 OTT 표시(HP-884, 2026-11-17 조현빈 결정. 모양은 HP-934, 2026-12-02 조현빈 결정).
+   지원 OTT 표시는 로고·워드마크·전용 서체를 쓰지 않고 이름 글자만 쓴다 — 라프텔 약관 11조③(상표·로고 사용권 없음),
    넷플릭스 법적 고지(허가 없이 후원·보증을 암시하는 방식으로 마크 사용 금지), 디즈니 이용약관 2.B.vii(연관을 암시하는 사용 금지).
-   칩 바탕은 각 서비스가 떠오르는 계열의 자체 색이고 공식 색 값이 아니다(다섯 다 같은 꼴의 두 톤 대각선 그라데이션). */
+   글자 색은 각 서비스가 떠오르는 계열의 자체 색이고 공식 색 값이 아니다(예전 칩의 두 톤 그대로). */
 
 /* 제목 '링크 하나로 같이보기,' — 첫 줄을 끊지 않고, PC 는 왼쪽 칸이 첫 줄 폭을 갖는다 */
 .hv-nw { white-space: nowrap; }
@@ -12,24 +12,45 @@
 }
 @media (max-width: 1040px) { .hv h1.hv-h1-link { font-size: clamp(31px, 8.7vw, 40px); } }
 
-/* 지원 플랫폼 줄 — 첫 화면 섹션의 맨 끝(재생 화면 아래) */
-.hv-plat { margin-top: clamp(28px, 4.4vh, 48px); text-align: center; }
-.hv-plat-in { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; margin: 0;
-  padding: 13px 22px; border-radius: 999px; background: rgba(255,255,255,.72); box-shadow: inset 0 0 0 1px var(--line); }
-.hv-plat-lab { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: -.01em; }
-.hv-plat-names { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.pl { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 10px;
-  color: #fff; font-size: 16px; font-weight: 800; letter-spacing: -.02em; }
-.pl-nf { background: linear-gradient(135deg, #b0121b 0%, #e5333c 100%); }
-.pl-dp { background: linear-gradient(135deg, #16328f 0%, #2f6ae0 100%); }
-.pl-lt { background: linear-gradient(135deg, #5b3fd6 0%, #8a5cf0 100%); }
-.pl-tv { background: linear-gradient(135deg, #b0175c 0%, #ea4c8f 100%); }
-.pl-cp { background: linear-gradient(135deg, #0c6f8f 0%, #22a8c9 100%); }
+/* 지원 OTT — 상자 없이 큰 색 글자로 이름만 놓는다(HP-934). PC 는 첫 화면 섹션의 맨 끝(재생 화면 아래)에 본문 폭 끝에서 끝까지,
+   휴대폰은 설치 버튼과 재생 화면 사이에 두 줄. 색은 서비스마다 두 톤(어두운 --c1, 밝은 --c2)이고, 이름마다 왼쪽 아래에서
+   밝은 색이 번져 나온다. 색이 정해지지 않은 새 이름은 회색으로 나온다.
+   클래스 이름은 모두 hv-plat- 로 시작한다 — 짧은 이름(.pl)은 재생 화면 패널의 초대 단추 '+'(.yp-invite .pl)와 겹친다. */
+.hv-plat { margin-top: clamp(22px, 4vh, 52px); text-align: left; }
+.hv-plat-lab { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink-2); letter-spacing: -.01em; }
+.hv-plat-names { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px clamp(14px, 2vw, 36px);
+  list-style: none; margin: 6px 0 0; padding: 0; }
+/* 기본은 단색(--c1) 글자다. 글자 모양으로 자른 바탕을 지원하는 브라우저에서만 두 톤으로 칠한다 */
+.hv-plat-n { --c1: #555a66; --c2: #8b90a0; font-size: clamp(26px, 3vw, 44px); font-weight: 800; letter-spacing: -.04em; line-height: 1.2;
+  white-space: nowrap; color: var(--c1); }
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .hv-plat-n { background: radial-gradient(135% 170% at 8% 125%, var(--c2) 0%, var(--c1) 62%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+}
+.hv-plat-nf { --c1: #b0121b; --c2: #e5333c; }
+.hv-plat-dp { --c1: #16328f; --c2: #2f6ae0; }
+.hv-plat-lt { --c1: #5b3fd6; --c2: #8a5cf0; }
+.hv-plat-tv { --c1: #b0175c; --c2: #ea4c8f; }
+.hv-plat-cp { --c1: #0c6f8f; --c2: #22a8c9; }
+.hv-plat-m { display: none; }   /* 휴대폰 자리의 블록 — 760px 이하에서만 보인다 */
 
-/* 휴대폰 — 버튼 밑 작은 칩만 두고 아래 큰 줄은 숨긴다 */
-.hv-plat-m { display: none; }
+/* PC — 화면이 낮으면(높이 860px 이하) 첫 화면의 위아래 여백을 줄여 이름 줄이 첫 화면 안에 들어오게 한다 */
+@media (min-width: 1041px) and (max-height: 860px) {
+  .hv-split:has(.hv-plat) { padding-top: clamp(14px, 2.4vh, 28px); padding-bottom: clamp(20px, 3.4vh, 36px); }
+  .hv-plat { margin-top: clamp(14px, 2.6vh, 26px); }
+  .hv-plat-names { margin-top: 2px; }
+}
+@media (max-width: 1040px) {
+  .hv-plat { text-align: center; }
+  .hv-plat-names { justify-content: center; }
+}
+
+/* 휴대폰 — 설치 버튼과 재생 화면 사이에 가운데로 두 줄(셋 + 둘) */
 @media (max-width: 760px) {
-  .hv-plat { display: none; }
-  .hv-plat-m { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0 0; }
-  .hv-plat-m .pl { height: 26px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; }
+  .hv-plat-pc { display: none; }
+  .hv-plat-m { display: block; margin-top: 20px; }
+  .hv-plat-lab { font-size: 13px; }
+  /* 줄 길이를 고르게 나눈다(다섯이면 셋 + 둘). 이름 사이 간격은 양옆 여백으로 준다 */
+  .hv-plat-names { display: block; margin-top: 2px; text-wrap: balance; }
+  .hv-plat-n { display: inline-block; margin: 0 6px; font-size: min(7.4vw, 32px); line-height: 1.28; }
 }
