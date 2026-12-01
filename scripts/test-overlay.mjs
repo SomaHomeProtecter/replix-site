@@ -329,14 +329,15 @@ for (const [sel, base] of [['.v-corner-card .now', 56], ['.v-corner-card .dim', 
   assert.match(rule(sel), new RegExp('font-size: calc\\(' + base + 'rem \\* var\\(--k, 1\\)\\);'), sel + ' 글자 크기는 --k 를 따른다');
 }
 assert.doesNotMatch(rule('.v-chip-card'), /padding: calc/, '미니 칩 안쪽 여백은 카드 크기라 줄이지 않는다');
-// 법적 게이트 — 이미지는 TMDB 포스터 하나뿐, poster=1 일 때만(HP-925). 스틸컷·플랫폼 로고·배경 그림은 없다.
+// 법적 게이트 — 이미지는 TMDB 포스터 하나뿐, 큰 시계에서 poster=1 일 때만(HP-925). 스틸컷·플랫폼 로고·배경 그림은 없다.
 // 글꼴(HP-869)의 @font-face 만 url( 을 쓴다 — 그것을 빼고 본다(글꼴 검사는 아래)
 const fontFaces = page.match(/@font-face \{[^}]*\}/g) || [];
 const PO_IMG = '<span class="po" hidden><img alt="" referrerpolicy="no-referrer"></span>';
-assert.equal(page.split(PO_IMG).length - 1, 3, '포스터 칸은 코너 카드·플레이어 바·큰 시계에 하나씩, 감춘 채·주소 없이 시작한다');
+assert.equal(page.split(PO_IMG).length - 1, 1, '포스터 칸은 큰 시계에 하나뿐, 감춘 채·주소 없이 시작한다');
 for (const v of VERSIONS) {
   const card = new RegExp('<div class="ov v-' + v + '-card" data-v="' + v + '" hidden>([\\s\\S]*?)\\n  </div>').exec(page)[1];
-  assert.equal(card.includes(PO_IMG), v !== 'chip', v + (v === 'chip' ? ' — 미니 칩에는 포스터 칸이 없다' : ' 카드에 포스터 칸'));
+  assert.equal(card.includes(PO_IMG), v === 'clock', v + (v === 'clock' ? ' 카드에 포스터 칸' : ' — 포스터 칸이 없다(마크업이 종전과 같다)'));
+  if (v !== 'clock') assert.doesNotMatch(card, /class="po"|<img/, v + ' 카드에는 이미지 요소가 없다');
 }
 assert.doesNotMatch(page.replace(/@font-face \{[^}]*\}/g, '').split(PO_IMG).join(''), /<img|<image|background-image|url\(/,
   '포스터 칸 말고는 이미지를 싣지 않는다(로고·배경 그림 없음) — 상태 그림은 인라인 SVG 도형뿐(HP-817)');
@@ -356,30 +357,25 @@ for (const bad of [undefined, null, '', 12, {}, 'abcdef123.jpg', 'https://evil.e
   '/@evil.example/abcdef123.jpg', '/ab.jpg', '/' + 'a'.repeat(65) + '.jpg']) {
   assert.equal(posterUrl(bad), '', '포스터 경로 꼴이 아니면 부르지 않는다 — ' + JSON.stringify(bad));
 }
-// 옵션 — poster 가 '1' 일 때만, 포스터를 넣는 모양(코너 카드·플레이어 바·큰 시계)에서만
+// 옵션 — poster 가 '1' 일 때만, 큰 시계에서만(2026-12-01 조현빈 팀장 결정)
 assert.equal(readPoster('#t=abc&poster=1'), true);
 assert.equal(readPoster('#t=abc&v=clock&fit=1&poster=1&env=dev'), true);
 for (const off of ['#t=abc', '', '#t=abc&poster=', '#t=abc&poster=0', '#t=abc&poster=true', '#t=abc&poster=11', '#t=abc&Poster=1']) {
   assert.equal(readPoster(off), false, "poster 는 '1' 일 때만(기본 끔) — " + JSON.stringify(off));
 }
 assert.deepEqual(readHash('#t=abc&poster=1'), { token: 'abc', env: '', v: 'corner', fit: false }, '포스터 옵션은 토큰·버전·폭 모드 읽기를 바꾸지 않는다');
-assert.deepEqual(Object.keys(POSTER_SOURCE), ['corner', 'bar', 'clock'], '미니 칩은 포스터를 넣지 않는다');
+assert.deepEqual(POSTER_SOURCE, { clock: [620, 360] }, '포스터는 큰 시계에만 — 권장 소스 620×360');
 for (const v of VERSIONS) {
-  assert.equal(posterWanted(true, v), v !== 'chip');
+  assert.equal(posterWanted(true, v), v === 'clock', v + (v === 'clock' ? '' : ' 는 poster=1 이어도 묻지도 부르지도 않는다'));
   assert.equal(posterWanted(false, v), false, '끄면 어느 모양에도 없다');
   assert.equal(posterWanted('1', v), false, 'true 일 때만');
 }
-// 켰을 때의 글자 크기 기준 = 포스터를 넣은 권장 소스 크기. 플레이어 바는 종전 그대로라 규칙이 따로 없다
-for (const v of Object.keys(POSTER_SOURCE)) {
-  const [w, h] = POSTER_SOURCE[v];
-  const same = w === VERSION_SOURCE[v][0] && h === VERSION_SOURCE[v][1];
-  const re = new RegExp('html\\.po\\.v-' + v + ' \\{ font-size: min\\(calc\\(100vw / ' + w + '\\), calc\\(100vh / ' + h + '\\)\\); \\}');
-  if (same) assert.doesNotMatch(page, new RegExp('html\\.po\\.v-' + v + ' '), v + ' 는 포스터를 켜도 소스 크기가 같다');
-  else assert.match(page, re, v + ' 포스터를 켠 글자 크기 기준이 권장 소스 크기(' + w + '×' + h + ')와 같다');
-  assert.equal(h, VERSION_SOURCE[v][1], v + ' 포스터를 켜도 소스 높이는 같다 — 글자 줄의 크기가 그대로다');
-}
-assert.deepEqual(POSTER_SOURCE.corner, [560, 200]);
-assert.deepEqual(POSTER_SOURCE.clock, [600, 360]);
+// 켰을 때의 글자 크기 기준 = 포스터를 넣은 권장 소스 크기. 다른 모양은 html.po 규칙이 없다(poster=1 이어도 크기 기준이 종전과 같다)
+assert.match(page, /html\.po\.v-clock \{ font-size: min\(calc\(100vw \/ 620\), calc\(100vh \/ 360\)\); \}/, '큰 시계 포스터를 켠 글자 크기 기준이 권장 소스 크기(620×360)와 같다');
+assert.equal(POSTER_SOURCE.clock[1], VERSION_SOURCE.clock[1], '포스터를 켜도 소스 높이는 같다 — 글자 줄의 크기가 그대로다');
+assert.deepEqual((code.match(/html\.po\.v-[a-z]+/g) || []), ['html.po.v-clock'], '포스터용 크기 기준은 큰 시계 하나');
+const posterCss = page.slice(page.indexOf('/* ── 포스터 옵션(poster=1'), page.indexOf('</style>'));
+assert.doesNotMatch(posterCss.replace(/\/\*[\s\S]*?\*\//g, ''), /corner|bar-card|chip/, '포스터 스타일은 큰 시계 카드만 건드린다');
 // 끈 상태 — 묻는 주소가 종전과 같고(&poster=1 없음) 이미지를 부르지 않는다. 켠 상태에서만 조회에 붙인다
 assert.match(page, /\+ encodeURIComponent\(token\) \+ \(posterWanted\(posterOn, hash\.v\) \? '&poster=1' : ''\);/, '조회에는 포스터를 넣는 모양에서 켰을 때만 &poster=1');
 assert.match(page, /if \(!posterWanted\(posterOn, hash\.v\)\) \{ paint\(parts\.po, 'hidden', true\); if \(box\.classList\.contains\('has-po'\)\) box\.classList\.remove\('has-po'\); return; \}\s*var url = posterUrl/,
@@ -389,11 +385,11 @@ assert.match(page, /if \(wanted === wantedBefore\) return;[\s\S]{0,200}if \(infl
 // 포스터가 없으면(경로 없음·받는 중·실패) 종전 카드 — 넓힌 폭·왼쪽 여백은 이미지를 다 받은 카드(.has-po)에만 붙는다. 대신 채우는 그림·출처 글자는 없다
 assert.match(page, /parts\.poImg\.onload = function \(\) \{ if \(posterShown === mine\) \{ mine\.ok = true; render\(\); \} \};/, '다 받은 뒤에만 보인다');
 assert.match(page, /if \(box\.classList\.contains\('has-po'\) !== ok\) box\.classList\.toggle\('has-po', ok\);\s*paint\(parts\.po, 'hidden', !ok\);/);
-for (const sel of ['.v-corner-card', '.v-bar-card', '.v-clock-card']) assert.doesNotMatch(rule(sel), /104rem|87rem|142rem|520rem|556rem/, sel + ' 종전 카드 규칙은 그대로');
-assert.match(page, /\.v-corner-card\.has-po \{ width: 520rem; padding-left: 104rem; \}/);
-assert.match(page, /\.v-clock-card\.has-po \{ width: 556rem; padding-left: 142rem; \}/);
-assert.match(page, /\.v-bar-card\.has-po \{ padding-left: 87rem; \}/, '플레이어 바는 띠 크기가 그대로다');
-assert.doesNotMatch(code, /po-ph|class="cr"|출처|credit|po-a|po-b|po-c|[?&#]pl=|'pl'/, '시안의 다른 배치·대신 채우는 판·카드 안 출처 글자는 없다');
+assert.doesNotMatch(rule('.v-clock-card'), /166rem|580rem/, '종전 큰 시계 카드 규칙은 그대로');
+assert.match(page, /\.v-clock-card\.has-po \{ width: 580rem; padding-left: 166rem; \}/, '포스터가 들어가면 카드 폭 440 → 580, 글자는 포스터 오른쪽');
+assert.match(page, /\.v-clock-card \.po \{ left: 26rem; top: 33rem; width: 120rem; height: 180rem; border-radius: 8rem; \}/, '세로 포스터 120×180(2:3)');
+assert.match(page, /html\.fit \.v-clock-card\.has-po \{ max-width: 580rem; \}/);
+assert.doesNotMatch(code, /po-ph|class="cr"|출처|credit|po-a|po-b|po-c|po-d|[?&#]pl=|'pl'|'fx'|demo/, '시안의 다른 배치·대신 채우는 판·카드 안 출처 글자는 없다');
 
 // ── HP-869 글꼴 — 숫자·영문 Replix Timer Digits(Source Sans 3), 한글 Replix Timer KR(본고딕). 같은 출처의 파일만, 실은 글꼴이 준비된 뒤 그린다
 assert.equal(fontFaces.length, 2, '@font-face 둘');
