@@ -32,9 +32,7 @@ export var COVERED = [
 ];
 /* "쓰는 OTT가 없어요"의 후속 — 원하는 서비스 */
 export var SERVICES = [
-  { code: 'TVING', label: '티빙' },
   { code: 'WAVVE', label: '웨이브' },
-  { code: 'COUPANG_PLAY', label: '쿠팡플레이' },
   { code: 'WATCHA', label: '왓챠' },
   { code: 'YOUTUBE', label: '유튜브' },
   { code: 'OTHER', label: '그 밖에' },

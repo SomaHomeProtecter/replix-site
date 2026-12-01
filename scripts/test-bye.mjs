@@ -24,8 +24,8 @@ assert.deepEqual(b.REASONS.map((r) => r.label), [
 assert.deepEqual(b.COVERED.map((o) => o.code), ['CHAT_PANEL', 'DANMAKU', 'FULLSCREEN_CHAT', 'REACTION', 'HEATMAP']);
 assert.deepEqual(b.COVERED.map((o) => o.label),
   ['오른쪽 채팅창', '흐르는 채팅(탄막)', '전체화면 채팅 상자', '반응 이모지', '재생바 봉우리']);
-assert.deepEqual(b.SERVICES.map((o) => o.code), ['TVING', 'WAVVE', 'COUPANG_PLAY', 'WATCHA', 'YOUTUBE', 'OTHER']);
-assert.deepEqual(b.SERVICES.map((o) => o.label), ['티빙', '웨이브', '쿠팡플레이', '왓챠', '유튜브', '그 밖에']);
+assert.deepEqual(b.SERVICES.map((o) => o.code), ['WAVVE', 'WATCHA', 'YOUTUBE', 'OTHER']);
+assert.deepEqual(b.SERVICES.map((o) => o.label), ['웨이브', '왓챠', '유튜브', '그 밖에']);
 // 후속 질문을 보일지 — 화면(render)과 요청(buildPayload)이 같은 규칙을 쓴다
 assert.deepEqual(b.followUpsShown(['BLOCKS_SCREEN']), { coveredBy: true, wantedServices: false });
 assert.deepEqual(b.followUpsShown(['FEW_CHATS', 'NO_MY_OTT']), { coveredBy: false, wantedServices: true });
@@ -54,18 +54,18 @@ assert.equal(b.canSend({ reasons: [], body: '한마디' }), true);
 // ── 요청 본문: 서버 계약(POST /api/v1/feedback, trigger=UNINSTALL — Confluence 1900547 §8.2)
 assert.deepEqual(
   b.buildPayload(
-    { reasons: ['NO_MY_OTT', 'BLOCKS_SCREEN'], covered: ['DANMAKU'], wanted: ['WAVVE', 'TVING'], body: '  탄막이 자막을 가려요 ' },
+    { reasons: ['NO_MY_OTT', 'BLOCKS_SCREEN'], covered: ['DANMAKU'], wanted: ['WATCHA', 'WAVVE', 'TVING'], body: '  탄막이 자막을 가려요 ' },
     { appVersion: '0.12.0', installDays: 3 },
   ),
   {
     surface: 'WEB', trigger: 'UNINSTALL', score: null, category: null, body: '탄막이 자막을 가려요',
     appVersion: '0.12.0', platform: null, contentId: null, episodeId: null,
-    reasons: ['BLOCKS_SCREEN', 'NO_MY_OTT'], coveredBy: ['DANMAKU'], wantedServices: ['TVING', 'WAVVE'],
+    reasons: ['BLOCKS_SCREEN', 'NO_MY_OTT'], coveredBy: ['DANMAKU'], wantedServices: ['WAVVE', 'WATCHA'],
     installDays: 3,
   },
 );
 // 후속 선택은 부모 사유를 해제하면 함께 뺀다 — 남기면 서버가 400 FEEDBACK_INVALID_REASONS로 전체를 거절한다.
-const orphan = b.buildPayload({ reasons: ['JUST_TRYING'], covered: ['DANMAKU'], wanted: ['TVING'], body: '   ' }, none);
+const orphan = b.buildPayload({ reasons: ['JUST_TRYING'], covered: ['DANMAKU'], wanted: ['WAVVE'], body: '   ' }, none);
 assert.deepEqual([orphan.reasons, orphan.coveredBy, orphan.wantedServices, orphan.body],
   [['JUST_TRYING'], [], [], null]);
 // 화면에 없는 코드·중복은 보내지 않는다
